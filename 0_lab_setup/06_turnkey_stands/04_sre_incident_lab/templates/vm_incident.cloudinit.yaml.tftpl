@@ -1,0 +1,59 @@
+#cloud-config
+hostname: ${hostname}
+fqdn: ${hostname}.incident.lab
+manage_etc_hosts: true
+
+users:
+  - name: lab
+    groups: [sudo]
+    shell: /bin/bash
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    ssh_authorized_keys:
+      - ${ssh_public_key}
+
+package_update: true
+packages:
+  - python3
+  - curl
+
+write_files:
+%{ if scenario == "oom" ~}
+  - path: /etc/systemd/system/leaky-worker.service
+    permissions: "0644"
+    content: |
+      [Unit]
+      Description=Cgroup-Constrained Memory Leak Drill
+      After=network.target
+
+      [Service]
+      MemoryMax=48M
+      MemorySwapMax=0
+      ExecStart=/usr/bin/python3 -c "buf = bytearray(96 * 1024 * 1024)"
+      Restart=no
+
+      [Install]
+      WantedBy=multi-user.target
+%{ else ~}
+  - path: /etc/systemd/system/orders-api.service
+    permissions: "0644"
+    content: |
+      [Unit]
+      Description=Unhealthy Orders API Service Drill
+      After=network.target
+
+      [Service]
+      ExecStart=/usr/bin/python3 -c "import sys, time; time.sleep(2); sys.exit(1)"
+      Restart=on-failure
+      RestartSec=5s
+
+      [Install]
+      WantedBy=multi-user.target
+%{ endif ~}
+
+runcmd:
+  - systemctl daemon-reload
+%{ if scenario == "oom" ~}
+  - systemctl start leaky-worker.service || true
+%{ else ~}
+  - systemctl enable --now orders-api.service || true
+%{ endif ~}

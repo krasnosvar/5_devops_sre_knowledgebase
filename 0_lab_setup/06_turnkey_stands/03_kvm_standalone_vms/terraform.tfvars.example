@@ -1,0 +1,12 @@
+# Copy to terraform.tfvars to customize VM roles and sizing.
+# Default preset uses 6 GB RAM total across 3 standalone Linux VMs.
+
+git_flavor        = "gitea"
+enable_git_vm     = true
+enable_data_vm    = true
+enable_app_vm     = true
+git_vm_memory_mb  = 2048
+data_vm_memory_mb = 2048
+app_vm_memory_mb  = 2048
+vm_vcpus          = 2
+vm_disk_gb        = 25

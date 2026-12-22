@@ -1,0 +1,8 @@
+# Copy to terraform.tfvars or pass `-var="scenario=..."` on the CLI.
+# Available scenarios:
+#   - "pending_pods"     (fast kind K8s cluster with 3 stuck pods)
+#   - "expired_tls"      (local X.509 bundle with expiring/healthy certs)
+#   - "oom"              (KVM VM triggering real cgroup v2 kernel OOM-kill)
+#   - "flapping_systemd" (KVM VM with unhealthy systemd unit for recovery guard)
+
+scenario = "pending_pods"

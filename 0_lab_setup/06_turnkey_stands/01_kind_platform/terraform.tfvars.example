@@ -1,0 +1,16 @@
+# Copy to terraform.tfvars to customize the stand.
+# Default preset fits comfortably on a 16 GB RAM laptop (~3.5 GB used).
+
+cluster_name       = "sre-platform"
+worker_count       = 2
+ingress_http_port  = 8080
+ingress_https_port = 8443
+
+# Use "gitea" for lightweight Git+Actions, "gitlab" on 32+ GB workstations,
+# or "none" to skip local Git hosting.
+git_flavor        = "gitea"
+enable_argocd     = true
+enable_postgres   = true
+enable_redis      = true
+enable_monitoring = true
+enable_demo_app   = true

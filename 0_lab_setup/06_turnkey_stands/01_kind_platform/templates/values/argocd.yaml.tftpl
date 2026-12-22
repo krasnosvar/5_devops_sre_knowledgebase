@@ -1,0 +1,14 @@
+configs:
+  params:
+    server.insecure: true
+server:
+  ingress:
+    enabled: true
+    ingressClassName: nginx
+    hostname: "${argo_host}"
+dex:
+  enabled: false
+notifications:
+  enabled: false
+applicationSet:
+  enabled: false

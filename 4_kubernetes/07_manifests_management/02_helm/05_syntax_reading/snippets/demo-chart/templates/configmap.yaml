@@ -1,0 +1,14 @@
+{{- /* range over a map, tpl, quote */}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "demo.fullname" . }}
+  labels:
+    {{- include "demo.labels" . | nindent 4 }}
+data:
+  {{- range $key, $value := .Values.env }}
+  {{ $key }}: {{ $value | quote }}
+  {{- end }}
+  ENVIRONMENT: {{ .Values.global.environment | default "dev" | quote }}
+  app.yaml: |
+    {{- tpl .Values.configTemplate . | nindent 4 }}

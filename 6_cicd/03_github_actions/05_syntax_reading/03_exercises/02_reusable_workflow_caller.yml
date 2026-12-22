@@ -1,0 +1,25 @@
+---
+name: Release Pipeline
+
+'on':
+  push:
+    tags:
+      - 'v*.*.*'
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm audit --audit-level=high
+
+  call-deploy:
+    needs: [audit]
+    permissions:
+      id-token: write
+      contents: read
+    uses: ./.github/workflows/deploy-template.yml
+    with:
+      target-environment: production
+      image-tag: ${{ github.ref_name }}
+    secrets: inherit

@@ -1,0 +1,15 @@
+version: 2
+ethernets:
+  id0:
+    match:
+      name: "en*"
+    dhcp4: false
+    addresses:
+      - ${ip_address}/24
+    routes:
+      - to: default
+        via: ${gateway_ip}
+    nameservers:
+      addresses:
+        - ${gateway_ip}
+        - 1.1.1.1

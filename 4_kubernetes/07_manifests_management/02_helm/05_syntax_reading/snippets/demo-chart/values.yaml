@@ -1,0 +1,51 @@
+# Values consumed by the templates; each key is used in exactly one
+# demo template so it is easy to trace where it ends up.
+nameOverride: ""
+
+image:
+  repository: 123456789012.dkr.ecr.eu-central-1.amazonaws.com/demo
+  tag: ""          # empty -> falls back to .Chart.AppVersion
+  pullPolicy: IfNotPresent
+
+replicaCount: 2
+
+serviceAccount:
+  create: true
+  roleArn: arn:aws:iam::123456789012:role/demo-irsa
+
+env:
+  LOG_LEVEL: info
+  AWS_REGION: eu-central-1
+
+extraEnv:
+  - name: FEATURE_X
+    value: "true"
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    memory: 256Mi
+
+nodeSelector: {}
+
+# tpl renders this string as a template at install time
+configTemplate: |
+  bucket: {{ .Release.Name }}-artifacts
+  region: {{ .Values.env.AWS_REGION }}
+
+database:
+  host: ""          # required, see deployment.yaml
+  existingSecret: ""
+
+migrations:
+  enabled: true
+
+# Passed to the subchart (key == dependency name)
+cache:
+  enabled: true
+  port: 6379
+
+global:
+  environment: dev

@@ -1,0 +1,23 @@
+global:
+  environment: prod
+
+fullnameOverride: orders
+
+replicaCount: 6
+
+ingress:
+  internal: true
+  certificateArn: ""
+  hosts:
+    - host: orders.internal.example.com
+      paths:
+        - path: /
+
+database:
+  existingSecret: orders-db-prod
+
+tags:
+  billing: false
+
+invoice-worker:
+  enabled: true

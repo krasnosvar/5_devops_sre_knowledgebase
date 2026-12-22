@@ -1,0 +1,29 @@
+---
+groups:
+  - name: api-slo-alerts
+    rules:
+      - alert: ApiHighErrorRate
+        expr: >-
+          sum(rate(http_requests_total{status=~"5.."}[5m]))
+          /
+          sum(rate(http_requests_total[5m])) * 100 > 5
+        for: 2m
+        labels:
+          severity: critical
+          team: platform
+        annotations:
+          summary: API error rate is above 5%
+          description: >-
+            Error rate is {{ $value | printf "%.2f" }}% for 5 minutes.
+      - alert: ApiP99LatencyTooHigh
+        expr: >-
+          histogram_quantile(0.99,
+          sum by (le, handler) (rate(http_request_duration_seconds_bucket[5m])))
+          > 0.8
+        for: 3m
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: P99 latency exceeded 800ms
+          description: Handler {{ $labels.handler }} P99 is {{ $value }}s.

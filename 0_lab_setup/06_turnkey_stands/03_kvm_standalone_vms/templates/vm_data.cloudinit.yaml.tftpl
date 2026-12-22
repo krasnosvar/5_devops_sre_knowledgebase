@@ -1,0 +1,80 @@
+#cloud-config
+hostname: ${hostname}
+fqdn: ${hostname}.infra.lab
+manage_etc_hosts: true
+
+users:
+  - name: lab
+    groups: [sudo, docker]
+    shell: /bin/bash
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    ssh_authorized_keys:
+      - ${ssh_public_key}
+
+package_update: true
+packages:
+  - postgresql
+  - postgresql-contrib
+  - docker.io
+  - docker-compose-v2
+
+write_files:
+  - path: /opt/minio-stack/compose.yaml
+    permissions: "0600"
+    content: |
+      services:
+        minio:
+          image: quay.io/minio/minio:latest
+          command: server /data --console-address ":9001"
+          restart: unless-stopped
+          environment:
+            MINIO_ROOT_USER: minioadmin
+            MINIO_ROOT_PASSWORD: "${minio_password}"
+          ports:
+            - "9000:9000"
+            - "9001:9001"
+          volumes:
+            - minio_data:/data
+        init-buckets:
+          image: quay.io/minio/mc:latest
+          depends_on:
+            - minio
+          entrypoint: >
+            /bin/sh -c "
+            sleep 5;
+            mc alias set local http://minio:9000 minioadmin '${minio_password}';
+            mc mb --ignore-existing local/backups;
+            mc mb --ignore-existing local/tfstate;
+            "
+      volumes:
+        minio_data:
+  - path: /etc/systemd/system/minio-stack.service
+    permissions: "0644"
+    content: |
+      [Unit]
+      Description=MinIO S3 Storage Stack
+      After=docker.service network-online.target
+      Requires=docker.service
+
+      [Service]
+      Type=oneshot
+      RemainAfterExit=yes
+      WorkingDirectory=/opt/minio-stack
+      ExecStart=/usr/bin/docker compose up -d
+      ExecStop=/usr/bin/docker compose down
+
+      [Install]
+      WantedBy=multi-user.target
+
+runcmd:
+  - |
+    PG_CONF_DIR="$(dirname "$(find /etc/postgresql -name postgresql.conf | head -n 1)")"
+    mkdir -p "$PG_CONF_DIR/conf.d"
+    echo "listen_addresses = '*'" > "$PG_CONF_DIR/conf.d/99-lab.conf"
+    echo "host all all 192.168.200.0/24 scram-sha-256" >> "$PG_CONF_DIR/pg_hba.conf"
+    systemctl restart postgresql
+    sudo -u postgres psql -c "CREATE ROLE appuser LOGIN PASSWORD '${postgres_password}';" || true
+    sudo -u postgres psql -c "CREATE DATABASE appdb OWNER appuser;" || true
+  - systemctl enable --now docker
+  - systemctl daemon-reload
+  - systemctl enable --now minio-stack.service

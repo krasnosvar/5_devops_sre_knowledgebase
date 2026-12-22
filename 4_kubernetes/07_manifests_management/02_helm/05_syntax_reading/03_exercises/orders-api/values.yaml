@@ -1,0 +1,66 @@
+global:
+  environment: staging
+  awsRegion: eu-central-1
+
+nameOverride: ""
+fullnameOverride: ""
+
+image:
+  repository: 123456789012.dkr.ecr.eu-central-1.amazonaws.com/orders-api
+  tag: ""
+
+replicaCount: 2
+autoscaling:
+  enabled: false
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/orders-api
+
+containerPort: 8080
+service:
+  port: 80
+
+env:
+  - name: SQS_QUEUE_URL
+    value: "https://sqs.{{ .Values.global.awsRegion }}.amazonaws.com/123456789012/{{ .Release.Name }}-orders"
+  - name: LOG_LEVEL
+    value: info
+
+topologySpread:
+  maxSkew: 1
+
+ingress:
+  enabled: true
+  internal: false
+  certificateArn: arn:aws:acm:eu-central-1:123456789012:certificate/0a1b2c3d
+  hosts:
+    - host: orders.staging.example.com
+      paths:
+        - path: /
+    - host: api.staging.example.com
+      paths:
+        - path: /orders
+          pathType: Exact
+
+database:
+  host: orders.cluster-abc123.eu-central-1.rds.amazonaws.com
+  existingSecret: ""
+
+migrations:
+  enabled: true
+  timeoutSeconds: 600
+
+tags:
+  billing: true
+
+email-worker:
+  enabled: true
+  queue: emails
+
+invoice-worker:
+  enabled: false
+  queue: invoices
+  replicas: 2

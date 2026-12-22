@@ -1,0 +1,76 @@
+{
+  "dataset_version": "1.0.0",
+  "description": "Синтетические словари категорий для демонстрации. Эталон известен авторам.",
+  "documents": [
+    {
+      "doc_id": "train_0",
+      "family": "vocabulary_medicine",
+      "doc_date": "2025-01-01",
+      "category": "medicine",
+      "text": "Клинический анализ крови гемоглобин лейкоциты СОЭ ферритин показатели ферритина витамина анализе крови"
+    },
+    {
+      "doc_id": "train_1",
+      "family": "vocabulary_medicine",
+      "doc_date": "2025-01-01",
+      "category": "medicine",
+      "text": "Приём врача диагноз гастрит клиника осмотр врач терапевт МРТ невролог заключение пациента"
+    },
+    {
+      "doc_id": "train_2",
+      "family": "vocabulary_gov",
+      "doc_date": "2025-01-01",
+      "category": "gov",
+      "text": "ФНС налоговое уведомление налог сумма налога ИНН КБК на квартиру уведомлении налоговая имущество"
+    },
+    {
+      "doc_id": "train_3",
+      "family": "vocabulary_gov",
+      "doc_date": "2025-01-01",
+      "category": "gov",
+      "text": "Госуслуги МФЦ паспорт загранпаспорт заявитель расписка документы выписка ЕГРН СНИЛС кадастровый"
+    },
+    {
+      "doc_id": "train_4",
+      "family": "vocabulary_finance",
+      "doc_date": "2025-01-01",
+      "category": "finance",
+      "text": "Кассовый чек квитанция оплата справка медицинских услуг налогового вычета руб вычет оплате"
+    },
+    {
+      "doc_id": "train_5",
+      "family": "vocabulary_finance",
+      "doc_date": "2025-01-01",
+      "category": "finance",
+      "text": "Страховой полис ОСАГО страховая премия срок действия полиса договор оплачена стоимость рублей"
+    },
+    {
+      "doc_id": "train_6",
+      "family": "vocabulary_notes",
+      "doc_date": "2025-01-01",
+      "category": "notes",
+      "text": "Личная заметка список дел бэкап borgbackup серверу домашнему расписание архива копирование диск"
+    },
+    {
+      "doc_id": "train_7",
+      "family": "vocabulary_notes",
+      "doc_date": "2025-01-01",
+      "category": "notes",
+      "text": "Конспект пароль диск личная заметка напоминание чек-лист список дел запись о сервере"
+    },
+    {
+      "doc_id": "train_8",
+      "family": "vocabulary_offtopic",
+      "doc_date": "2025-01-01",
+      "category": "offtopic",
+      "text": "Напиши рецепт пиццы Маргарита анекдот расскажи погода футбол гороскоп фильм сериал"
+    },
+    {
+      "doc_id": "train_9",
+      "family": "vocabulary_offtopic",
+      "doc_date": "2025-01-01",
+      "category": "offtopic",
+      "text": "Придумай сказку расскажи шутку про программистов песня мультфильм кино игра пицца"
+    }
+  ]
+}

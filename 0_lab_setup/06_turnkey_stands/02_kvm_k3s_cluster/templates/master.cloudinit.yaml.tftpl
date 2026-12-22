@@ -1,0 +1,319 @@
+#cloud-config
+hostname: ${hostname}
+fqdn: ${hostname}.k3s.lab
+manage_etc_hosts: true
+
+users:
+  - name: lab
+    groups: [sudo]
+    shell: /bin/bash
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    ssh_authorized_keys:
+      - ${ssh_public_key}
+
+package_update: true
+packages:
+  - curl
+  - ca-certificates
+  - jq
+  - open-iscsi
+
+write_files:
+  - path: /var/lib/rancher/k3s/server/manifests/10-metallb.yaml
+    permissions: "0644"
+    content: |
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: metallb-system
+      ---
+      apiVersion: helm.cattle.io/v1
+      kind: HelmChart
+      metadata:
+        name: metallb
+        namespace: kube-system
+      spec:
+        repo: https://metallb.github.io/metallb
+        chart: metallb
+        targetNamespace: metallb-system
+  - path: /var/lib/rancher/k3s/server/manifests/20-ingress-nginx.yaml
+    permissions: "0644"
+    content: |
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: ingress-nginx
+      ---
+      apiVersion: helm.cattle.io/v1
+      kind: HelmChart
+      metadata:
+        name: ingress-nginx
+        namespace: kube-system
+      spec:
+        repo: https://kubernetes.github.io/ingress-nginx
+        chart: ingress-nginx
+        targetNamespace: ingress-nginx
+        valuesContent: |-
+          controller:
+            service:
+              type: LoadBalancer
+              loadBalancerIP: "${ingress_vip}"
+%{ if enable_postgres ~}
+  - path: /var/lib/rancher/k3s/server/manifests/30-postgresql.yaml
+    permissions: "0644"
+    content: |
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: data
+      ---
+      apiVersion: helm.cattle.io/v1
+      kind: HelmChart
+      metadata:
+        name: postgresql
+        namespace: kube-system
+      spec:
+        repo: https://charts.bitnami.com/bitnami
+        chart: postgresql
+        targetNamespace: data
+        valuesContent: |-
+          auth:
+            username: appuser
+            password: "${postgres_password}"
+            database: appdb
+%{ endif ~}
+%{ if enable_minio ~}
+  - path: /var/lib/rancher/k3s/server/manifests/35-minio.yaml
+    permissions: "0644"
+    content: |
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: storage
+      ---
+      apiVersion: helm.cattle.io/v1
+      kind: HelmChart
+      metadata:
+        name: minio
+        namespace: kube-system
+      spec:
+        repo: https://charts.min.io/
+        chart: minio
+        targetNamespace: storage
+        valuesContent: |-
+          mode: standalone
+          rootUser: minioadmin
+          rootPassword: "${minio_password}"
+          resources:
+            requests:
+              memory: 256Mi
+          consoleIngress:
+            enabled: true
+            ingressClassName: nginx
+            hosts:
+              - "minio.${nip_domain}"
+%{ endif ~}
+%{ if git_flavor == "gitea" ~}
+  - path: /var/lib/rancher/k3s/server/manifests/40-gitea.yaml
+    permissions: "0644"
+    content: |
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: git
+      ---
+      apiVersion: helm.cattle.io/v1
+      kind: HelmChart
+      metadata:
+        name: gitea
+        namespace: kube-system
+      spec:
+        repo: https://dl.gitea.com/charts/
+        chart: gitea
+        targetNamespace: git
+        valuesContent: |-
+          postgresql:
+            enabled: false
+          postgresql-ha:
+            enabled: false
+          valkey-cluster:
+            enabled: false
+          gitea:
+            admin:
+              username: gitea_admin
+              password: "${admin_password}"
+              email: "admin@example.invalid"
+            config:
+              database:
+                DB_TYPE: sqlite3
+          ingress:
+            enabled: true
+            className: nginx
+            hosts:
+              - host: "git.${nip_domain}"
+                paths:
+                  - path: /
+                    pathType: Prefix
+%{ endif ~}
+%{ if git_flavor == "gitlab" ~}
+  - path: /var/lib/rancher/k3s/server/manifests/40-gitlab.yaml
+    permissions: "0644"
+    content: |
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: git
+      ---
+      apiVersion: helm.cattle.io/v1
+      kind: HelmChart
+      metadata:
+        name: gitlab
+        namespace: kube-system
+      spec:
+        repo: https://charts.gitlab.io/
+        chart: gitlab
+        targetNamespace: git
+        valuesContent: |-
+          global:
+            edition: ce
+            hosts:
+              domain: "${nip_domain}"
+              https: false
+            ingress:
+              class: nginx
+              configureCertmanager: false
+          certmanager:
+            install: false
+          nginx-ingress:
+            enabled: false
+%{ endif ~}
+%{ if enable_monitoring ~}
+  - path: /var/lib/rancher/k3s/server/manifests/50-monitoring.yaml
+    permissions: "0644"
+    content: |
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: monitoring
+      ---
+      apiVersion: helm.cattle.io/v1
+      kind: HelmChart
+      metadata:
+        name: vm-k8s-stack
+        namespace: kube-system
+      spec:
+        repo: https://victoriametrics.github.io/helm-charts/
+        chart: victoria-metrics-k8s-stack
+        targetNamespace: monitoring
+        valuesContent: |-
+          alertmanager:
+            enabled: false
+          vmcluster:
+            enabled: false
+          grafana:
+            adminPassword: "${admin_password}"
+            ingress:
+              enabled: true
+              ingressClassName: nginx
+              hosts:
+                - "grafana.${nip_domain}"
+%{ endif ~}
+%{ if enable_demo_app ~}
+  - path: /var/lib/rancher/k3s/server/manifests/60-demo-app.yaml
+    permissions: "0644"
+    content: |
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: demo-app
+      ---
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: capstone-demo
+        namespace: demo-app
+      spec:
+        replicas: 2
+        selector:
+          matchLabels:
+            app: capstone-demo
+        template:
+          metadata:
+            labels:
+              app: capstone-demo
+          spec:
+            containers:
+              - name: app
+                image: hashicorp/http-echo:1.0
+                args: ["-listen=:8080", "-text=kvm-k3s-platform-ok"]
+                ports:
+                  - containerPort: 8080
+      ---
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: capstone-demo
+        namespace: demo-app
+      spec:
+        selector:
+          app: capstone-demo
+        ports:
+          - port: 80
+            targetPort: 8080
+      ---
+      apiVersion: networking.k8s.io/v1
+      kind: Ingress
+      metadata:
+        name: capstone-demo
+        namespace: demo-app
+      spec:
+        ingressClassName: nginx
+        rules:
+          - host: "app.${nip_domain}"
+            http:
+              paths:
+                - path: /
+                  pathType: Prefix
+                  backend:
+                    service:
+                      name: capstone-demo
+                      port:
+                        number: 80
+%{ endif ~}
+  - path: /usr/local/bin/configure-metallb-pool.sh
+    permissions: "0755"
+    content: |
+      #!/usr/bin/env bash
+      set -euo pipefail
+      until kubectl get crd ipaddresspools.metallb.io >/dev/null 2>&1; do
+        sleep 5
+      done
+      kubectl wait -n metallb-system --for=condition=Available \
+        deployment/metallb-controller --timeout=180s
+      cat <<'POOL' | kubectl apply -f -
+      apiVersion: metallb.io/v1beta1
+      kind: IPAddressPool
+      metadata:
+        name: lab-l2-pool
+        namespace: metallb-system
+      spec:
+        addresses:
+          - 192.168.201.200-192.168.201.220
+      ---
+      apiVersion: metallb.io/v1beta1
+      kind: L2Advertisement
+      metadata:
+        name: lab-l2-adv
+        namespace: metallb-system
+      spec:
+        ipAddressPools:
+          - lab-l2-pool
+      POOL
+
+runcmd:
+  - mkdir -p /var/lib/rancher/k3s/server/manifests
+  - >-
+    curl -sfL https://get.k3s.io | K3S_TOKEN="${k3s_token}"
+    INSTALL_K3S_EXEC="server --node-ip=${master_ip} --tls-san=${master_ip}
+    --disable=traefik --disable=servicelb --write-kubeconfig-mode=0644" sh -
+  - nohup /usr/local/bin/configure-metallb-pool.sh >/var/log/metallb-pool.log 2>&1 &

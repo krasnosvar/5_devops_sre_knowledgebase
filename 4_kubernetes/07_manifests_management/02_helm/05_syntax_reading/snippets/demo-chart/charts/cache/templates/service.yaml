@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-cache
+  labels:
+    environment: {{ .Values.global.environment | default "none" }}
+spec:
+  selector:
+    app.kubernetes.io/name: cache
+  ports:
+    - port: {{ .Values.port }}

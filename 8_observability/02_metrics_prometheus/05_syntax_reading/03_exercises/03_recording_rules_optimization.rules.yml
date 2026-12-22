@@ -1,0 +1,14 @@
+---
+groups:
+  - name: service-recording-rules
+    interval: 30s
+    rules:
+      - record: job:http_requests:rate5m
+        expr: sum by (job, handler) (rate(http_requests_total[5m]))
+      - record: job:http_errors:rate5m
+        expr: >-
+          sum by (job, handler) (rate(http_requests_total{status=~"5.."}[5m]))
+      - record: job:http_latency:p95_5m
+        expr: >-
+          histogram_quantile(0.95,
+          sum by (le, job) (rate(http_request_duration_seconds_bucket[5m])))

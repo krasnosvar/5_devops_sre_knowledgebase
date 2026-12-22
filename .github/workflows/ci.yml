@@ -1,0 +1,91 @@
+---
+name: CI
+
+'on':
+  push:
+    branches: [main, 'feat/**']
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  yamllint:
+    name: YAML Lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install yamllint
+        run: pip install --no-cache-dir yamllint
+
+      - name: Run yamllint
+        run: yamllint -c .yamllint.yml .
+
+  markdownlint:
+    name: Markdown Lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Run markdownlint
+        run: >-
+          npx --yes markdownlint-cli
+          "**/05_syntax_reading/**/*.md"
+          "README.md"
+          "AGENTS.md"
+
+  helm-lint:
+    name: Helm Lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v3.17.0
+
+      - name: Lint Helm Charts
+        run: |
+          H="4_kubernetes/07_manifests_management/02_helm"
+          helm lint "$H/02_examples/myapp"
+          helm lint "$H/05_syntax_reading/03_exercises/orders-api"
+          helm lint "$H/05_syntax_reading/snippets/demo-chart" \
+            --set database.host=postgres
+
+  terraform:
+    name: Terraform Format and Validate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.10.0
+
+      - name: Terraform Format Check
+        run: terraform fmt -check 5_iac/01_terraform_core/05_syntax_reading/
+
+      - name: Terraform Init and Validate
+        run: |
+          cd 5_iac/01_terraform_core/05_syntax_reading/snippets/aws_constructs
+          terraform init -backend=false
+          terraform validate

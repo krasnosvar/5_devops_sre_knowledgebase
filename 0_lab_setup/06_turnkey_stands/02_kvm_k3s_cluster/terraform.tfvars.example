@@ -1,0 +1,15 @@
+# Copy to terraform.tfvars to customize VM sizing and auto-deployed charts.
+# Default uses ~9 GB RAM total across 3 KVM virtual machines.
+
+worker_count     = 2
+master_memory_mb = 3072
+worker_memory_mb = 3072
+vm_vcpus         = 2
+vm_disk_gb       = 25
+
+# For `gitlab`, set worker_memory_mb = 6144 on a 32+ GB RAM host.
+git_flavor        = "gitea"
+enable_postgres   = true
+enable_minio      = true
+enable_monitoring = true
+enable_demo_app   = true

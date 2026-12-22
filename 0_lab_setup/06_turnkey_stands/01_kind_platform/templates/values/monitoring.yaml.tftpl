@@ -1,0 +1,16 @@
+alertmanager:
+  enabled: false
+grafana:
+  enabled: true
+  adminPassword: "${admin_password}"
+  ingress:
+    enabled: true
+    ingressClassName: nginx
+    hosts:
+      - "${graf_host}"
+vmsingle:
+  enabled: true
+  spec:
+    retentionPeriod: "3d"
+vmcluster:
+  enabled: false

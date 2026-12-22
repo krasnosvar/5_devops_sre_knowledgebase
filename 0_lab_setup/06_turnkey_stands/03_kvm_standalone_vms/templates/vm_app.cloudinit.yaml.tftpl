@@ -1,0 +1,134 @@
+#cloud-config
+hostname: ${hostname}
+fqdn: ${hostname}.infra.lab
+manage_etc_hosts: true
+
+users:
+  - name: lab
+    groups: [sudo, docker]
+    shell: /bin/bash
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    ssh_authorized_keys:
+      - ${ssh_public_key}
+
+package_update: true
+packages:
+  - nginx
+  - openssl
+  - python3
+  - prometheus-node-exporter
+  - postgresql-client
+  - docker.io
+  - docker-compose-v2
+
+write_files:
+  - path: /opt/app/server.py
+    permissions: "0755"
+    content: |
+      #!/usr/bin/env python3
+      import http.server
+      import json
+      import socket
+
+      class Handler(http.server.BaseHTTPRequestHandler):
+          def do_GET(self):
+              db_ok = False
+              try:
+                  with socket.create_connection(("${data_ip}", 5432), timeout=1.5):
+                      db_ok = True
+              except OSError:
+                  db_ok = False
+              payload = json.dumps({
+                  "service": "vm-app",
+                  "status": "ok",
+                  "postgres_reachable": db_ok,
+                  "db_host": "${data_ip}:5432",
+              }).encode()
+              self.send_response(200)
+              self.send_header("Content-Type", "application/json")
+              self.end_headers()
+              self.wfile.write(payload)
+
+      if __name__ == "__main__":
+          http.server.HTTPServer(("127.0.0.1", 8080), Handler).serve_forever()
+  - path: /etc/systemd/system/lab-backend.service
+    permissions: "0644"
+    content: |
+      [Unit]
+      Description=Standalone Lab Python Backend
+      After=network-online.target
+
+      [Service]
+      ExecStart=/usr/bin/python3 /opt/app/server.py
+      Restart=always
+      DynamicUser=yes
+
+      [Install]
+      WantedBy=multi-user.target
+  - path: /etc/nginx/sites-available/lab-https
+    permissions: "0644"
+    content: |
+      server {
+          listen 80;
+          listen 443 ssl;
+          server_name _;
+          ssl_certificate     /etc/nginx/ssl/lab.crt;
+          ssl_certificate_key /etc/nginx/ssl/lab.key;
+
+          location / {
+              proxy_pass http://127.0.0.1:8080;
+              proxy_set_header Host $host;
+              proxy_set_header X-Real-IP $remote_addr;
+          }
+      }
+  - path: /opt/monitoring/compose.yaml
+    permissions: "0600"
+    content: |
+      services:
+        victoriametrics:
+          image: victoriametrics/victoria-metrics:v1.115.0
+          restart: unless-stopped
+          command:
+            - "-promscrape.config=/etc/vm/scrape.yml"
+            - "-retentionPeriod=7d"
+          ports:
+            - "8428:8428"
+          volumes:
+            - ./scrape.yml:/etc/vm/scrape.yml:ro
+            - vm_data:/victoria-metrics-data
+        grafana:
+          image: grafana/grafana-oss:11.5.2
+          restart: unless-stopped
+          environment:
+            GF_SECURITY_ADMIN_USER: admin
+            GF_SECURITY_ADMIN_PASSWORD: "${admin_password}"
+          ports:
+            - "3000:3000"
+          volumes:
+            - grafana_data:/var/lib/grafana
+      volumes:
+        vm_data:
+        grafana_data:
+  - path: /opt/monitoring/scrape.yml
+    permissions: "0644"
+    content: |
+      global:
+        scrape_interval: 15s
+      scrape_configs:
+        - job_name: node_app
+          static_configs:
+            - targets: ["${app_ip}:9100"]
+
+runcmd:
+  - mkdir -p /etc/nginx/ssl
+  - >-
+    openssl req -x509 -nodes -newkey rsa:2048 -days 365
+    -subj "/CN=${app_ip}"
+    -keyout /etc/nginx/ssl/lab.key -out /etc/nginx/ssl/lab.crt
+  - rm -f /etc/nginx/sites-enabled/default
+  - ln -sf /etc/nginx/sites-available/lab-https /etc/nginx/sites-enabled/lab-https
+  - systemctl daemon-reload
+  - systemctl enable --now lab-backend.service
+  - systemctl restart nginx
+  - systemctl enable --now docker
+  - docker compose -f /opt/monitoring/compose.yaml up -d

@@ -1,0 +1,39 @@
+name: mlops-lab-09
+services:
+  # Отчёт Evidently строит сам экспортёр, отдельный сервер не нужен.
+  exporter:
+    build: .
+    expose: ["8000"]
+
+  # Prometheus - собирает метрики из Evidently
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+  # Grafana - дашборды для ML метрик
+  grafana:
+    image: grafana/grafana:12.1.0
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:?Set a private password}
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana-datasources.yaml:/etc/grafana/provisioning/datasources/ds.yaml:ro
+    depends_on: [prometheus]
+
+  # MLflow - tracking server для метрик моделей
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v3.17.0
+    ports:
+      - "127.0.0.1:5009:5000"
+    command: mlflow server --host 0.0.0.0 --backend-store-uri sqlite:////mlflow/mlflow.db
+    volumes:
+      - mlflow_data:/mlflow
+
+volumes:
+  grafana_data:
+  mlflow_data:

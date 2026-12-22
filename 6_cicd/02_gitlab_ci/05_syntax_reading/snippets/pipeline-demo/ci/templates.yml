@@ -1,0 +1,10 @@
+.aws_auth_template:
+  variables:
+    AWS_REGION: eu-central-1
+  before_script:
+    - aws sts get-caller-identity
+
+.k8s_deploy_base:
+  image: alpine/k8s:1.31.0
+  before_script:
+    - kubectl version --client

@@ -1,0 +1,23 @@
+stages:
+  - build
+  - containerize
+
+include:
+  - local: ci/build.yml
+
+docker_package:
+  stage: containerize
+  image: docker:24.0.5
+  needs:
+    - job: build_service
+      artifacts: true
+  cache:
+    key:
+      files:
+        - pom.xml
+    paths:
+      - .m2/repository/
+    policy: pull
+  script:
+    - docker build -t app:$CI_COMMIT_SHA .
+    - ls -lh target/*.jar

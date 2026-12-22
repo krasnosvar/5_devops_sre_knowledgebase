@@ -1,0 +1,84 @@
+# MLOps serving stack: vLLM + MLflow + S3-хранилище (SeaweedFS)
+# Требования для vllm: NVIDIA GPU + NVIDIA Container Toolkit.
+# Образ vllm/vllm-openai собран под CUDA и без GPU не работает -
+# удаление GPU-настроек его в CPU-версию не превращает. Без GPU:
+# запустите только хранилище + mlflow (docker compose up -d s3 mlflow),
+# а LLM поднимите через Ollama (см. ../03_exercises/README.md, упр. 01).
+# BentoML-сервис для классической модели - см. упражнение 02.
+#
+# Почему не MinIO: MinIO перестал публиковать community-образы
+# (minio/minio на Docker Hub больше не скачивается). Вместо него -
+# SeaweedFS с S3-API; другие варианты - Garage, Ceph RGW. Без
+# настроенных пользователей SeaweedFS ключи не проверяет, поэтому
+# AWS_* ниже фиктивные.
+
+name: mlops-lab-06
+services:
+  # ── Model Registry ────────────────────────────────────────────────────────
+  s3:
+    image: chrislusf/seaweedfs:4.48
+    # -ip.bind=0.0.0.0: иначе S3-порт слушает только 127.0.0.1 внутри
+    # контейнера и недоступен ни с хоста, ни из других сервисов
+    command: server -s3 -dir=/data -ip.bind=0.0.0.0
+    ports:
+      - "127.0.0.1:8336:8333"   # S3 API
+    volumes:
+      - s3_data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8333/healthz"]
+      interval: 5s
+      retries: 20
+
+  # Создать bucket mlflow один раз при старте
+  s3-init:
+    image: chrislusf/seaweedfs:4.48
+    entrypoint: ["/bin/sh", "-c", "echo 's3.bucket.create -name mlflow' | weed shell -master=s3:9333"]
+    depends_on:
+      s3:
+        condition: service_healthy
+    restart: "no"
+
+  mlflow:
+    volumes:
+      - mlflow_data:/mlflow
+    image: ghcr.io/mlflow/mlflow:v3.17.0
+    ports:
+      - "127.0.0.1:5006:5000"
+    environment:
+      MLFLOW_S3_ENDPOINT_URL: http://s3:8333
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+    command: >
+      mlflow server
+      --backend-store-uri sqlite:////mlflow/mlflow.db
+      --default-artifact-root s3://mlflow/
+      --host 0.0.0.0
+    depends_on:
+      s3-init:
+        condition: service_completed_successfully
+
+  # ── LLM Inference (требует GPU) ────────────────────────────────────────────
+  vllm:
+    profiles: ["gpu"]
+    image: vllm/vllm-openai:v0.10.2
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      HF_HUB_OFFLINE: "1"
+    volumes:
+      - "${HF_HOME:-./hf_cache}:/root/.cache/huggingface:ro"
+    command: >
+      --model Qwen/Qwen2.5-1.5B-Instruct
+      --max-model-len 4096
+      --gpu-memory-utilization 0.8
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+volumes:
+  s3_data:
+  mlflow_data:

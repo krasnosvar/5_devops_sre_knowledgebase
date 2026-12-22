@@ -1,0 +1,81 @@
+# Prometheus recording и alerting rules для SLO 99.9%
+# Применить: добавить файл в `rule_files` prometheus.yml.
+# В k8s с Prometheus Operator эти же groups кладутся в spec объекта
+# PrometheusRule (сам файл через kubectl apply не применяется — это не
+# k8s-объект). Проверка: promtool check rules slo-rules.yaml
+
+groups:
+  - name: slo-payment-api
+    interval: 30s
+    rules:
+      # ── Recording rules ───────────────────────────────────────────────────
+      # Error rate за последние 5 минут
+      - record: job:payment_error_rate:rate5m
+        expr: |
+          rate(http_requests_total{job="payment-api", status=~"5.."}[5m])
+          / rate(http_requests_total{job="payment-api"}[5m])
+
+      # Error rate за 1 час — используется в описании алерта ниже
+      - record: job:payment_error_rate:rate1h
+        expr: |
+          rate(http_requests_total{job="payment-api", status=~"5.."}[1h])
+          / rate(http_requests_total{job="payment-api"}[1h])
+
+      # Error rate за 30 дней (скользящее окно)
+      - record: job:payment_error_rate:rate30d
+        expr: |
+          rate(http_requests_total{job="payment-api", status=~"5.."}[30d])
+          / rate(http_requests_total{job="payment-api"}[30d])
+
+      # Остаток error budget (1.0 = полный, 0.0 = исчерпан)
+      - record: job:payment_error_budget:remaining
+        expr: |
+          1 - (job:payment_error_rate:rate30d / 0.001)
+
+      # ── Alerting rules ────────────────────────────────────────────────────
+      # Быстрый burn rate: 14.4x за 1 час = весь бюджет за 2 дня
+      - alert: PaymentAPIErrorBudgetBurnCritical
+        expr: |
+          (
+            rate(http_requests_total{job="payment-api", status=~"5.."}[1h])
+            / rate(http_requests_total{job="payment-api"}[1h])
+          ) > 14.4 * 0.001
+        for: 2m
+        labels:
+          severity: critical
+          service: payment-api
+          slo: "99.9"
+        annotations:
+          # $labels — метки серии из expr (job, ...); статические labels
+          # правила (service, slo) в $labels шаблона аннотаций не попадают.
+          summary: "Error budget burning fast for {{ $labels.job }}"
+          # В шаблонах Prometheus нет арифметики (функции div не существует),
+          # поэтому время до исчерпания бюджета считаем PromQL-запросом:
+          # 30 дней (2592000 с) * бюджет 0.001 / текущий error rate.
+          description: |
+            Error rate: {{ $value | humanizePercentage }}
+            At this rate monthly budget exhausted in {{ with query "2592000 * 0.001 / job:payment_error_rate:rate1h" }}{{ . | first | value | humanizeDuration }}{{ end }}
+          runbook_url: "https://runbooks.example.com/payment-api-errors"
+          dashboard_url: "https://grafana.example.com/d/payment-slo"
+
+      # Медленный burn rate: 6x за 6 часов = бюджет за 5 дней
+      - alert: PaymentAPIErrorBudgetBurnWarning
+        expr: |
+          (
+            rate(http_requests_total{job="payment-api", status=~"5.."}[6h])
+            / rate(http_requests_total{job="payment-api"}[6h])
+          ) > 6 * 0.001
+        for: 15m
+        labels:
+          severity: warning
+          service: payment-api
+
+      # Бюджет < 10% — скоро исчерпан
+      - alert: PaymentAPIErrorBudgetLow
+        expr: job:payment_error_budget:remaining < 0.1
+        labels:
+          severity: warning
+          service: payment-api
+        annotations:
+          summary: "Error budget < 10% for payment-api"
+          description: "Remaining budget: {{ $value | humanizePercentage }}"

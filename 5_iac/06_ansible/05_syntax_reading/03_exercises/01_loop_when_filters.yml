@@ -1,0 +1,45 @@
+---
+- name: Configure worker node directories and kernel parameters
+  hosts: all
+  gather_facts: false
+  vars:
+    node_env: production
+    ebs_mounts:
+      - path: /var/lib/containerd
+        size_gb: 100
+        fstype: ext4
+        enabled: true
+      - path: /var/log/pods
+        size_gb: 50
+        fstype: ext4
+        enabled: true
+      - path: /tmp/scratch
+        size_gb: 20
+        fstype: xfs
+        enabled: false
+    sysctl_overrides:
+      vm.max_map_count: 262144
+      fs.file-max: 2097152
+
+  tasks:
+    - name: Create mount directories for enabled volumes
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        mode: "0755"
+        owner: root
+        group: root
+      loop: "{{ ebs_mounts | selectattr('enabled', 'equalto', true) | list }}"
+      loop_control:
+        label: "{{ item.path }} ({{ item.size_gb }}GB)"
+
+    - name: Apply sysctl tuning only in production
+      ansible.posix.sysctl:
+        name: "{{ item.key }}"
+        value: "{{ item.value | string }}"
+        state: present
+        reload: true
+      loop: "{{ sysctl_overrides | dict2items }}"
+      when:
+        - node_env == "production"
+        - item.value | int > 100000

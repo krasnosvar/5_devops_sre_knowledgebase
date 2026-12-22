@@ -1,0 +1,31 @@
+---
+name: Deploy EKS
+
+'on':
+  push:
+    branches: [main]
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://api.example.com
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS Credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::123456789012:role/github-oidc-deployer
+          aws-region: eu-central-1
+          role-session-name: gha-deploy-${{ github.run_id }}
+
+      - name: Deploy to EKS
+        run: |
+          aws eks update-kubeconfig --region eu-central-1 --name prod-cluster
+          helm upgrade --install api ./chart --values ./chart/values-prod.yaml

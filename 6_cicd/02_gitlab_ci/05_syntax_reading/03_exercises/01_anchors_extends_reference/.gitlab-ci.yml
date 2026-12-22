@@ -1,0 +1,39 @@
+stages:
+  - test
+  - deploy
+
+.common_tags: &common_tags
+  tags:
+    - aws-eks-runner
+  timeout: 15m
+
+.base_k8s:
+  image: alpine/k8s:1.31.0
+  variables:
+    KUBECONFIG: /etc/deploy/kubeconfig
+  before_script:
+    - kubectl version --client
+
+.auth_scripts:
+  before_script:
+    - aws eks update-kubeconfig --region eu-central-1 --name orders-cluster
+
+helm_lint:
+  stage: test
+  <<: *common_tags
+  image: alpine/helm:3.17.0
+  script:
+    - helm lint deploy/chart
+
+deploy_service:
+  stage: deploy
+  extends: .base_k8s
+  <<: *common_tags
+  variables:
+    APP_NAME: orders-api
+    REPLICAS: "3"
+  before_script:
+    - !reference [.auth_scripts, before_script]
+    - !reference [.base_k8s, before_script]
+  script:
+    - helm upgrade --install $APP_NAME deploy/chart --set replicaCount=$REPLICAS

@@ -1,0 +1,65 @@
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+stages:
+  - build
+  - test
+  - deploy
+
+include:
+  - local: ci/templates.yml
+
+.retry_anchor: &default_retry
+  max: 2
+  when:
+    - runner_system_failure
+
+.cache_def: &npm_cache
+  key:
+    files:
+      - package-lock.json
+  paths:
+    - .npm/
+  policy: pull-push
+
+build_app:
+  stage: build
+  image: node:20-alpine
+  retry: *default_retry
+  cache: *npm_cache
+  artifacts:
+    paths:
+      - dist/
+    expire_in: 1 day
+  script:
+    - npm ci --cache .npm --prefer-offline
+    - npm run build
+
+test_matrix:
+  stage: test
+  image: node:20-alpine
+  needs:
+    - job: build_app
+      artifacts: true
+  parallel:
+    matrix:
+      - TEST_SUITE: [unit, integration]
+  script:
+    - echo "Running $TEST_SUITE tests"
+
+deploy_eks:
+  stage: deploy
+  extends: .k8s_deploy_base
+  needs:
+    - job: test_matrix
+      artifacts: false
+  environment:
+    name: staging
+    url: https://staging.example.com
+  before_script:
+    - !reference [.aws_auth_template, before_script]
+    - !reference [.k8s_deploy_base, before_script]
+  script:
+    - kubectl set image deployment/app app=myapp:$CI_COMMIT_SHA

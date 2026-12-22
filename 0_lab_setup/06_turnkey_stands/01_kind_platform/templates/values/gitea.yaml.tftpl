@@ -1,0 +1,31 @@
+postgresql:
+  enabled: false
+postgresql-ha:
+  enabled: false
+valkey-cluster:
+  enabled: false
+valkey:
+  enabled: false
+gitea:
+  admin:
+    username: gitea_admin
+    password: "${admin_password}"
+    email: "admin@example.invalid"
+  config:
+    database:
+      DB_TYPE: sqlite3
+    server:
+      DOMAIN: "${git_host}"
+      ROOT_URL: "http://${git_host}:${http_port}/"
+    actions:
+      ENABLED: true
+ingress:
+  enabled: true
+  className: nginx
+  hosts:
+    - host: "${git_host}"
+      paths:
+        - path: /
+          pathType: Prefix
+persistence:
+  size: 2Gi

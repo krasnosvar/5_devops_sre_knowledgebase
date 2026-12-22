@@ -1,0 +1,27 @@
+---
+extends: default
+
+ignore: |
+  .git/
+  node_modules/
+  **/templates/
+  4_kubernetes/07_manifests_management/02_helm/
+
+rules:
+  line-length:
+    max: 120
+    level: warning
+  document-start:
+    level: warning
+  truthy:
+    level: warning
+  colons:
+    level: warning
+  braces:
+    level: warning
+  brackets:
+    level: warning
+  comments:
+    level: warning
+  indentation:
+    level: warning

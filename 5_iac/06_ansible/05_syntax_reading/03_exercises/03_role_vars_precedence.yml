@@ -1,0 +1,22 @@
+---
+- name: Audit variable precedence and role execution
+  hosts: all
+  gather_facts: false
+  vars:
+    cluster_endpoint: https://k8s.internal:6443
+    feature_gates:
+      DynamicResourceAllocation: false
+      EphemeralContainers: true
+  tasks:
+    - name: Set runtime facts with high precedence
+      ansible.builtin.set_fact:
+        resolved_cluster_endpoint: >-
+          {{ custom_endpoint | default(cluster_endpoint, true) }}
+        active_feature_gates: >-
+          {{ feature_gates | combine({'DynamicResourceAllocation': true}) }}
+
+    - name: Output final cluster configuration
+      ansible.builtin.debug:
+        msg:
+          endpoint: "{{ resolved_cluster_endpoint }}"
+          gates: "{{ active_feature_gates }}"

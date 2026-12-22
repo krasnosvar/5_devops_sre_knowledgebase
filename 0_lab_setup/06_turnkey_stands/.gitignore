@@ -1,0 +1,5 @@
+generated/
+kubeconfig*
+*.kubeconfig
+inventory.ini
+ssh_config

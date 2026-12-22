@@ -1,0 +1,23 @@
+#!/bin/bash
+set -o errexit
+set -o nounset
+set -o pipefail
+
+CLUSTER_NAME="${cluster_name}"
+API_SERVER="${api_endpoint}"
+B64_CA="${b64_ca}"
+
+NODE_LABELS=""
+%{ for k, v in node_labels ~}
+NODE_LABELS="$${NODE_LABELS}${k}=${v},"
+%{ endfor ~}
+NODE_LABELS="$${NODE_LABELS%,}"
+
+%{ if enable_gpu ~}
+/usr/bin/nvidia-smi
+%{ endif ~}
+
+/etc/eks/bootstrap.sh "$${CLUSTER_NAME}" \
+  --b64-cluster-ca "$${B64_CA}" \
+  --apiserver-endpoint "$${API_SERVER}" \
+  --kubelet-extra-args "--node-labels=$${NODE_LABELS}"
