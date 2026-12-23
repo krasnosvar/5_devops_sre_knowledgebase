@@ -24,8 +24,8 @@ output "service_urls" {
 output "ssh_commands" {
   description = "SSH commands for direct node access."
   value = concat(
-    ["ssh -i ${var.ssh_public_key_path} lab@${local.master_ip}  # k3s-master-1"],
-    [for idx, ip in local.worker_ips : "ssh -i ${var.ssh_public_key_path} lab@${ip}  # k3s-worker-${idx + 1}"]
+    ["ssh -i ${replace(var.ssh_public_key_path, ".pub", "")} lab@${local.master_ip}  # k3s-master-1"],
+    [for idx, ip in local.worker_ips : "ssh -i ${replace(var.ssh_public_key_path, ".pub", "")} lab@${ip}  # k3s-worker-${idx + 1}"]
   )
 }
 

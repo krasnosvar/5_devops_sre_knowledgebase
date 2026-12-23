@@ -40,6 +40,9 @@ Terraform описывает её кодом: `plan` показывает, чт�
 - [05_syntax_reading/](./05_syntax_reading/) — практика чтения синтаксиса
   Terraform и OpenTofu для собеседований (`for_each`, `dynamic`, `flatten`,
   `cidrsubnet`, `lifecycle`, `moved`, `import`, шаблоны, фразы для интервью).
+- [06_turnkey_stands](../../0_lab_setup/06_turnkey_stands/) - 4 готовых
+  локальных стенда OpenTofu / Terraform (`kind` + Helm, multi-VM K3s на KVM,
+  3 отдельные Linux VM и тренажер SRE-инцидентов).
 
 ## Как проходить
 

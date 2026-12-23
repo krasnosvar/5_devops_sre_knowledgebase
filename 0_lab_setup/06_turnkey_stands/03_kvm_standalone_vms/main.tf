@@ -7,8 +7,14 @@ locals {
   git_ip          = "192.168.200.11"
   data_ip         = "192.168.200.12"
   app_ip          = "192.168.200.13"
-  ssh_pubkey      = trimspace(file(pathexpand(var.ssh_public_key_path)))
+  ssh_key_path    = pathexpand(var.ssh_public_key_path)
+  ssh_key_exists  = fileexists(local.ssh_key_path)
   ssh_privkey_est = replace(var.ssh_public_key_path, ".pub", "")
+  ssh_pubkey = (
+    local.ssh_key_exists
+    ? trimspace(file(local.ssh_key_path))
+    : "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMissingKeyRunSshKeygenFirst lab@invalid"
+  )
 
   vms = merge(
     var.enable_git_vm ? {
@@ -47,7 +53,10 @@ locals {
           hostname          = "vm-app"
           ssh_public_key    = local.ssh_pubkey
           app_ip            = local.app_ip
+          git_ip            = local.git_ip
           data_ip           = local.data_ip
+          enable_git_vm     = var.enable_git_vm
+          enable_data_vm    = var.enable_data_vm
           postgres_password = random_password.postgres.result
           admin_password    = random_password.admin_ui.result
         })
@@ -149,6 +158,13 @@ resource "libvirt_domain" "vm" {
   graphics {
     type        = "vnc"
     listen_type = "address"
+  }
+
+  lifecycle {
+    precondition {
+      condition     = local.ssh_key_exists
+      error_message = "SSH public key not found at var.ssh_public_key_path. Generate it with: ssh-keygen -t ed25519 -f ~/.ssh/lab_key -N \"\""
+    }
   }
 }
 

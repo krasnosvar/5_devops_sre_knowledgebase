@@ -285,6 +285,7 @@ write_files:
     content: |
       #!/usr/bin/env bash
       set -euo pipefail
+      export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
       until kubectl get crd ipaddresspools.metallb.io >/dev/null 2>&1; do
         sleep 5
       done

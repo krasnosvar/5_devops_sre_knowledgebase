@@ -33,17 +33,6 @@ resource "kind_cluster" "this" {
     node {
       role = "control-plane"
 
-      kubeadm_config_patches = [
-        yamlencode({
-          kind = "InitConfiguration"
-          nodeRegistration = {
-            kubeletExtraArgs = {
-              "node-labels" = "ingress-ready=true"
-            }
-          }
-        })
-      ]
-
       extra_port_mappings {
         container_port = 80
         host_port      = var.ingress_http_port
@@ -92,7 +81,7 @@ resource "helm_release" "ingress_nginx" {
   timeout          = 300
 
   values = [
-    file("${path.module}/templates/values/ingress-nginx.yaml.tftpl")
+    templatefile("${path.module}/templates/values/ingress-nginx.yaml.tftpl", {})
   ]
 }
 

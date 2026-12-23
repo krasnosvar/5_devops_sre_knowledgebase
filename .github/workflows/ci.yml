@@ -82,10 +82,18 @@ jobs:
           terraform_version: 1.10.0
 
       - name: Terraform Format Check
-        run: terraform fmt -check 5_iac/01_terraform_core/05_syntax_reading/
+        run: |
+          terraform fmt -check 5_iac/01_terraform_core/05_syntax_reading/
+          terraform fmt -check -recursive 0_lab_setup/06_turnkey_stands/
 
       - name: Terraform Init and Validate
         run: |
-          cd 5_iac/01_terraform_core/05_syntax_reading/snippets/aws_constructs
-          terraform init -backend=false
-          terraform validate
+          for dir in \
+            5_iac/01_terraform_core/05_syntax_reading/snippets/aws_constructs \
+            0_lab_setup/06_turnkey_stands/01_kind_platform \
+            0_lab_setup/06_turnkey_stands/02_kvm_k3s_cluster \
+            0_lab_setup/06_turnkey_stands/03_kvm_standalone_vms \
+            0_lab_setup/06_turnkey_stands/04_sre_incident_lab; do
+            echo "==> Validating $dir"
+            (cd "$dir" && terraform init -backend=false && terraform validate)
+          done

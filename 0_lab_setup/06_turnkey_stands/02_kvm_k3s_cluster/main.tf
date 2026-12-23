@@ -3,12 +3,18 @@ provider "libvirt" {
 }
 
 locals {
-  gateway_ip  = "192.168.201.1"
-  master_ip   = "192.168.201.10"
-  ingress_vip = "192.168.201.200"
-  nip_domain  = "${local.ingress_vip}.nip.io"
-  worker_ips  = [for idx in range(var.worker_count) : "192.168.201.${21 + idx}"]
-  ssh_pubkey  = trimspace(file(pathexpand(var.ssh_public_key_path)))
+  gateway_ip     = "192.168.201.1"
+  master_ip      = "192.168.201.10"
+  ingress_vip    = "192.168.201.200"
+  nip_domain     = "${local.ingress_vip}.nip.io"
+  worker_ips     = [for idx in range(var.worker_count) : "192.168.201.${21 + idx}"]
+  ssh_key_path   = pathexpand(var.ssh_public_key_path)
+  ssh_key_exists = fileexists(local.ssh_key_path)
+  ssh_pubkey = (
+    local.ssh_key_exists
+    ? trimspace(file(local.ssh_key_path))
+    : "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMissingKeyRunSshKeygenFirst lab@invalid"
+  )
 }
 
 resource "random_password" "k3s_token" {
@@ -121,6 +127,13 @@ resource "libvirt_domain" "master" {
   graphics {
     type        = "vnc"
     listen_type = "address"
+  }
+
+  lifecycle {
+    precondition {
+      condition     = local.ssh_key_exists
+      error_message = "SSH public key not found at var.ssh_public_key_path. Generate it with: ssh-keygen -t ed25519 -f ~/.ssh/lab_key -N \"\""
+    }
   }
 }
 

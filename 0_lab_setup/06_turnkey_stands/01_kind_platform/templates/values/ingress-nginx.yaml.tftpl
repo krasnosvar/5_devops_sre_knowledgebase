@@ -4,9 +4,10 @@ controller:
   service:
     type: NodePort
   nodeSelector:
-    ingress-ready: "true"
+    kubernetes.io/os: linux
+    node-role.kubernetes.io/control-plane: ""
   tolerations:
     - key: node-role.kubernetes.io/control-plane
-      operator: Equal
+      operator: Exists
       effect: NoSchedule
   watchIngressWithoutClass: true

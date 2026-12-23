@@ -24,9 +24,10 @@
 
 ## Структура
 
-- [0_lab_setup](./0_lab_setup/) — подготовка лабораторной среды для
+- [0_lab_setup](./0_lab_setup/) - подготовка лабораторной среды для
   упражнений: Docker Compose, локальные VM (KVM / OrbStack / WSL2), локальный
-  k8s (kind/k3d), облако и VPS.
+  k8s (kind/k3d), облако/VPS и готовые стенды `tofu apply`
+  ([06_turnkey_stands](./0_lab_setup/06_turnkey_stands/)).
 - [1_linux_and_shell](./1_linux_and_shell/) — фундамент: процессная модель,
   cgroups, namespaces, файловые дескрипторы, systemd, bash-идиомы для DevOps,
   права доступа (ACL/NSS) и системный траблшутинг (USE, dmesg, OOM, I/O, eBPF).
@@ -115,9 +116,10 @@
 
 ## Как проходить
 
-1. Начать с [0_lab_setup](./0_lab_setup/) — поднять минимальную среду (хватит
-   Tier 1 для большинства разделов). Финальный проект
-   `0_lab_setup/05_capstone_project` пока пропустить — см. пункт 9.
+1. Начать с [0_lab_setup](./0_lab_setup/) - поднять минимальную среду (хватит
+   Tier 1 для большинства разделов) или готовый комплексный стенд из
+   [06_turnkey_stands](./0_lab_setup/06_turnkey_stands/). Финальный проект
+   `0_lab_setup/05_capstone_project` пока пропустить - см. пункт 9.
 2. Пройти [1_linux_and_shell](./1_linux_and_shell/),
    [2_networking](./2_networking/) и [3_containers](./3_containers/) как
    фундамент — это то, на чём строится всё остальное.

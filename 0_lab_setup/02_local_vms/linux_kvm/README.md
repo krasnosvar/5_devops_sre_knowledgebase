@@ -96,3 +96,7 @@ terraform destroy -var="vm_count=1"
 - Можете откатить VM на snapshot через `virsh`.
 - Дальше — [03_local_k8s](../../03_local_k8s/) (или другая платформа в
   [02_local_vms](../), если работаете не на Linux).
+- Готовые многоузловые KVM-стенды одной командой `tofu apply` (кластер K3s с
+  MetalLB/Ingress/PostgreSQL/MinIO/Gitea/Grafana, 3 отдельные Linux VM с
+  Ansible inventory и стенд SRE-инцидентов) - в
+  [06_turnkey_stands](../../06_turnkey_stands/).

@@ -11,7 +11,8 @@ PostgreSQL, S3-бэкапов, Nginx TLS, Ansible и GitLab/Gitea CI:
   `backups` и `tfstate`.
 - **`vm-app` (`192.168.200.13`):** Nginx с HTTPS, systemd-сервис
   `lab-backend.service` (проверяющий TCP-доступность PostgreSQL),
-  `node_exporter`, VictoriaMetrics (`:8428`) и Grafana (`:3000`).
+  VictoriaMetrics (`:8428`, собирает `node_exporter` со всех трех VM) и
+  Grafana (`:3000` с преднастроенным datasource VictoriaMetrics).
 
 ## Запуск одной командой
 

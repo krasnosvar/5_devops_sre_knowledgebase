@@ -105,10 +105,21 @@ write_files:
           ports:
             - "3000:3000"
           volumes:
+            - ./datasources/victoriametrics.yaml:/etc/grafana/provisioning/datasources/victoriametrics.yaml:ro
             - grafana_data:/var/lib/grafana
       volumes:
         vm_data:
         grafana_data:
+  - path: /opt/monitoring/datasources/victoriametrics.yaml
+    permissions: "0644"
+    content: |
+      apiVersion: 1
+      datasources:
+        - name: VictoriaMetrics
+          type: prometheus
+          access: proxy
+          url: http://victoriametrics:8428
+          isDefault: true
   - path: /opt/monitoring/scrape.yml
     permissions: "0644"
     content: |
@@ -118,6 +129,16 @@ write_files:
         - job_name: node_app
           static_configs:
             - targets: ["${app_ip}:9100"]
+%{ if enable_git_vm ~}
+        - job_name: node_git
+          static_configs:
+            - targets: ["${git_ip}:9100"]
+%{ endif ~}
+%{ if enable_data_vm ~}
+        - job_name: node_data
+          static_configs:
+            - targets: ["${data_ip}:9100"]
+%{ endif ~}
 
 runcmd:
   - mkdir -p /etc/nginx/ssl

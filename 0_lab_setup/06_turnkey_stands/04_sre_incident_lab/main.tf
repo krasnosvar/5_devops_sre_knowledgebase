@@ -3,12 +3,19 @@ provider "libvirt" {
 }
 
 locals {
-  is_k8s    = var.scenario == "pending_pods"
-  is_tls    = var.scenario == "expired_tls"
-  is_vm     = contains(["oom", "flapping_systemd"], var.scenario)
-  vm_ip     = "192.168.202.15"
-  gw_ip     = "192.168.202.1"
-  tools_dir = "${var.tools_repo_path}/1_linux/3_scripts_bash_python"
+  is_k8s         = var.scenario == "pending_pods"
+  is_tls         = var.scenario == "expired_tls"
+  is_vm          = contains(["oom", "flapping_systemd"], var.scenario)
+  vm_ip          = "192.168.202.15"
+  gw_ip          = "192.168.202.1"
+  tools_dir      = "${var.tools_repo_path}/1_linux/3_scripts_bash_python"
+  ssh_key_path   = pathexpand(var.ssh_public_key_path)
+  ssh_key_exists = fileexists(local.ssh_key_path)
+  ssh_pubkey = (
+    local.ssh_key_exists
+    ? trimspace(file(local.ssh_key_path))
+    : "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMissingKeyRunSshKeygenFirst lab@invalid"
+  )
 }
 
 # ---------------------------------------------------------------------------
@@ -295,7 +302,7 @@ resource "libvirt_cloudinit_disk" "incident_init" {
 
   user_data = templatefile("${path.module}/templates/vm_incident.cloudinit.yaml.tftpl", {
     hostname       = "incident-${replace(var.scenario, "_", "-")}"
-    ssh_public_key = trimspace(file(pathexpand(var.ssh_public_key_path)))
+    ssh_public_key = local.ssh_pubkey
     scenario       = var.scenario
   })
 }
@@ -321,5 +328,12 @@ resource "libvirt_domain" "incident_vm" {
     type        = "pty"
     target_port = "0"
     target_type = "serial"
+  }
+
+  lifecycle {
+    precondition {
+      condition     = local.ssh_key_exists
+      error_message = "SSH public key not found at var.ssh_public_key_path. Generate it with: ssh-keygen -t ed25519 -f ~/.ssh/lab_key -N \"\""
+    }
   }
 }

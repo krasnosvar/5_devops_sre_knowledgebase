@@ -147,3 +147,6 @@ brew install kubectx     # macOS
 - Можете загрузить локально собранный образ в kind/k3d без registry.
 - Понимаете, когда хватит kind, а когда нужен kubeadm на VM.
 - Дальше — [04_cloud_vps](../04_cloud_vps/).
+- Готовый локальный платформенный стенд `kind` + Helm (Ingress-NGINX,
+  PostgreSQL, Redis, Gitea/GitLab, ArgoCD, VictoriaMetrics + Grafana) одной
+  командой `tofu apply` - в [06_turnkey_stands](../06_turnkey_stands/).
